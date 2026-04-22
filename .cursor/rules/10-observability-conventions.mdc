@@ -1,0 +1,57 @@
+---
+description: Naming and shape for metrics, structured logs and Sentry events.
+globs: apps/backend/**/*.ts
+alwaysApply: true
+---
+
+# Observability conventions
+
+Every new endpoint or domain service **must** emit metrics and structured
+logs. If you add code that can fail, it must also route failures into Sentry.
+
+## Metrics (Prometheus, via `MetricsService`)
+
+- Register new metrics in `apps/backend/src/observability/metrics.service.ts`.
+- Naming: `snake_case`, suffix describes unit:
+  - counters end in `_total`,
+  - histograms measuring time end in `_seconds`,
+  - histograms measuring bytes end in `_bytes`.
+- Always include a `help` text.
+- Labels are **low cardinality**. Do not put IDs, emails, URLs with IDs, or
+  free-text user input in labels. If you need to track per-entity data, use a
+  log field instead.
+- Two metric types are already wired for HTTP and scenarios; reuse them
+  instead of cloning when possible.
+
+## Structured logs (pino → stdout → Promtail → Loki)
+
+- Use `Logger` from `nestjs-pino`, not `console.*`.
+- Every log line is JSON with at least: `level`, `message`, `timestamp`,
+  `app`, `component`.
+- Domain-specific context goes as **fields**, not inside the message string:
+  - scenario handlers must include `scenarioType`, `scenarioId`, `status`,
+    `duration` (ms),
+  - request-scoped logs must include the route and status code (pino-http
+    already does this).
+- `level` mapping:
+  - `info` — successful domain operation (e.g. scenario completed).
+  - `warn` — expected client error (4xx, validation, rejected input).
+  - `error` — 5xx, unexpected throw, failed external call.
+
+## Sentry
+
+- Only capture exceptions on `error`-level events, or manual
+  `Sentry.captureException` for domain failures that don't bubble up.
+- Add `tags.scenarioType` for scenario-related failures so we can filter.
+- Use `Sentry.addBreadcrumb` for warnings (validation errors) — cheap,
+  helpful, won't create noisy issues.
+- Never send raw user input to Sentry as `extra`.
+
+## Acceptance
+
+An endpoint is "observability-ready" only when:
+
+- [ ] It increments at least one counter and observes at least one histogram.
+- [ ] Every branch (success, 4xx, 5xx) logs a distinct JSON line.
+- [ ] 5xx paths end up in Sentry when `SENTRY_DSN` is set.
+- [ ] Log fields enable a useful Loki query (`{app="signal-lab"} | json`).

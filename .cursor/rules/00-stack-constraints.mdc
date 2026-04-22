@@ -1,0 +1,43 @@
+---
+description: Signal Lab — mandatory stack and forbidden libraries. Applies to the whole repo.
+alwaysApply: true
+---
+
+# Stack constraints
+
+This repo is locked to a specific stack. Do **not** introduce alternatives without
+an explicit, written approval in the PR description.
+
+## Allowed
+
+- **Frontend**: Next.js (App Router), React 18, TypeScript strict, Tailwind CSS,
+  shadcn/ui (Radix + CVA primitives under `src/components/ui/**`), TanStack
+  Query for server state, React Hook Form + zod for forms, `sonner` for toasts,
+  `lucide-react` for icons.
+- **Backend**: NestJS 10, TypeScript strict, class-validator/class-transformer,
+  nestjs-pino for logs, prom-client for metrics, `@sentry/node` for errors.
+- **Data**: PostgreSQL 16 accessed exclusively through Prisma Client.
+- **Infra**: Docker Compose as the single entrypoint (`docker compose up -d`).
+
+## Forbidden
+
+- Any other state manager on the frontend (Redux, Zustand, MobX, Jotai).
+  Server state lives in TanStack Query; local UI state lives in `useState`.
+- Any data-fetching library other than TanStack Query (SWR, Apollo, RTK Query).
+- Direct `fetch`/`axios` calls in components. Always go through
+  `src/lib/api.ts` helpers so the base URL and error shape stay consistent.
+- Any ORM or query builder other than Prisma (TypeORM, Sequelize, Kysely,
+  Drizzle, Knex, raw `pg`).
+- Raw SQL via `$queryRawUnsafe`. Use `$queryRaw` only for health checks or
+  read-only diagnostics, never for domain logic.
+- UI libraries outside shadcn/Radix (Material UI, Ant Design, Chakra,
+  Mantine). New primitives go under `src/components/ui/**`.
+- Form libraries other than React Hook Form; validation other than zod.
+- Logging libraries other than nestjs-pino. No `console.log` in shipped code.
+- Metrics clients other than `prom-client`.
+
+## When you're not sure
+
+If a task seems to require a forbidden library, stop and ask — usually the
+correct answer is "use the existing primitive a bit differently". Never
+swap the stack to save time.

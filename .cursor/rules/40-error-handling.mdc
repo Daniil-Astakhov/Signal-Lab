@@ -1,0 +1,30 @@
+---
+description: Uniform error handling across backend and frontend.
+alwaysApply: true
+---
+
+# Error handling
+
+## Backend
+
+- Throw NestJS `HttpException` subclasses (`BadRequestException`,
+  `NotFoundException`, `InternalServerErrorException`, `ConflictException`).
+  Don't return `{ error: ... }` with status 200.
+- Validation lives in DTOs (`class-validator`). `ValidationPipe` is globally
+  enabled with `whitelist: true, forbidNonWhitelisted: true`.
+- The global `AllExceptionsFilter` normalizes the error body and routes
+  unexpected exceptions to Sentry — do not replicate that logic per feature.
+- In services, catch only when you can add meaningful context (e.g. to
+  persist a failure row). Rethrow afterwards so the filter sees it.
+- Never swallow errors silently. At minimum log them with
+  `this.logger.error({ err })`.
+
+## Frontend
+
+- API helpers in `src/lib/api.ts` normalize errors into `Error` with a
+  human-readable message. Components read `err.message`.
+- UI shows errors via `toast.error(...)` (transient) or inline text near the
+  failed action. Do not block the whole page for a single failed request.
+- Query errors should not break layout — render a fallback or keep last
+  good data (`placeholderData: keepPreviousData` when useful).
+- Do not log errors to `console` in production code.

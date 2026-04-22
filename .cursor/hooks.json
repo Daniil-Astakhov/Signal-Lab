@@ -1,0 +1,34 @@
+{
+  "$schema": "https://cursor.sh/schemas/hooks.json",
+  "hooks": {
+    "afterFileEdit": [
+      {
+        "name": "prisma-schema-reminder",
+        "description": "Remind to generate a migration and regenerate the client after touching the Prisma schema.",
+        "match": { "paths": ["apps/backend/prisma/schema.prisma"] },
+        "run": "./.cursor/scripts/prisma-schema-reminder.sh",
+        "blocking": false
+      },
+      {
+        "name": "endpoint-observability-check",
+        "description": "After changing a controller or service, warn if metrics/logs/Sentry wiring is missing.",
+        "match": {
+          "paths": [
+            "apps/backend/src/**/*.controller.ts",
+            "apps/backend/src/**/*.service.ts"
+          ]
+        },
+        "run": "./.cursor/scripts/endpoint-observability-check.sh",
+        "blocking": false
+      }
+    ],
+    "beforeCommit": [
+      {
+        "name": "secrets-guard",
+        "description": "Block commits that contain obvious secrets (AWS keys, Sentry DSN, Postgres URLs with real passwords).",
+        "run": "./.cursor/scripts/secrets-guard.sh",
+        "blocking": true
+      }
+    ]
+  }
+}

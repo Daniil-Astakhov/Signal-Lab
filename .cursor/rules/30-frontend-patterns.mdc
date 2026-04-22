@@ -1,0 +1,43 @@
+---
+description: How the frontend uses TanStack Query, React Hook Form and shadcn.
+globs: apps/frontend/**/*.{ts,tsx}
+alwaysApply: true
+---
+
+# Frontend patterns
+
+## Server state
+
+- All server data goes through TanStack Query (`useQuery`, `useMutation`,
+  `useQueryClient`).
+- Keys are arrays, first segment is the domain: `["runs"]`, `["runs", id]`,
+  `["health"]`. Reuse the exact same key when invalidating.
+- After a mutation that changes a list, call `qc.invalidateQueries({ queryKey: [...] })`.
+- Do not call `fetch` directly in components. Add a typed helper to
+  `src/lib/api.ts` and import it.
+
+## Forms
+
+- Every form uses React Hook Form + `zodResolver`. The zod schema is the
+  single source of truth for validation and types — derive with
+  `z.infer<typeof schema>`.
+- Error messages come from zod, rendered near the field.
+- Submit handlers call `form.handleSubmit((values) => mutation.mutate(values))`.
+- Disable the submit button while `mutation.isPending`.
+
+## UI primitives
+
+- Reach for `src/components/ui/*` first (Button, Card, Input, Label, Select,
+  Badge). Add a new primitive only when none of the existing ones fit.
+- Tailwind via `cn()` from `@/lib/utils` for class composition. Never use
+  inline styles for anything Tailwind can express.
+- Icons: `lucide-react` only.
+- Toasts: `sonner` (`toast.success`, `toast.error`). Don't build a custom
+  notification system.
+
+## Client/server split
+
+- Components that use hooks, browser APIs or state are marked with
+  `"use client";` at the top. Server components stay lean and just compose.
+- Environment: `NEXT_PUBLIC_*` for values the browser needs,
+  `API_INTERNAL_URL` for server-side fetches.

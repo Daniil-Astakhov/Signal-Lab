@@ -1,0 +1,42 @@
+---
+description: How to use Prisma in Signal Lab. Applies to schema and DB access.
+globs: apps/backend/**/*.ts, apps/backend/prisma/**
+alwaysApply: true
+---
+
+# Prisma patterns
+
+## Schema
+
+- Single source of truth: `apps/backend/prisma/schema.prisma`.
+- After editing the schema you must:
+  1. Run `docker compose exec backend npx prisma migrate dev --name <what>`.
+  2. Commit the generated migration under `prisma/migrations/`.
+  3. Regenerate the client (`npx prisma generate` — happens on container start).
+- Every model has `id`, `createdAt`. Mutable entities also get `updatedAt`.
+- Fields storing free-form blobs use `Json?` typed on the TS side.
+
+## Access
+
+- Inject `PrismaService` (wrapper around `PrismaClient`). It lives in
+  `apps/backend/src/prisma/`. **Never** instantiate `new PrismaClient()` in
+  feature code.
+- Queries live in feature services (e.g. `ScenariosService`), not in
+  controllers.
+- Prefer structured methods (`findMany`, `create`, `update`) over `$queryRaw`.
+  `$queryRawUnsafe` is forbidden.
+- Use `select`/`include` to shape the response; never return the full row
+  through the API if it holds operational fields the client doesn't need.
+
+## Transactions
+
+- Multi-step writes go through `this.prisma.$transaction([...])` or
+  `$transaction(async (tx) => { … })`. Do not chain independent `await`
+  calls hoping for atomicity.
+
+## What's forbidden
+
+- Any other ORM or query builder (TypeORM, Drizzle, Kysely, Sequelize, Knex).
+- Running Prisma migrations from application code (`prisma migrate dev`
+  inside a service). Migrations belong to deployment.
+- Committing `.env` with a real `DATABASE_URL`.
